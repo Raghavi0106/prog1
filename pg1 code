@@ -1,0 +1,90 @@
+pom file
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-jar-plugin</artifactId>
+            <version>3.3.0</version>
+            <configuration>
+                <archive>
+                    <manifest>
+                        <mainClass>com.example.App</mainClass>
+                    </manifest>
+                </archive>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
+
+
+gedit setup.yml
+
+- name: Deploy Maven Artifact
+  hosts: local
+
+  tasks:
+    - name: Create deploy directory
+      file:
+        path: /home/student/deploy
+        state: directory
+
+    - name: Copy JAR
+      copy:
+        src: /home/student/Raghavi/hello-world/target/hello-world-1.0-SNAPSHOT.jar
+        dest: /home/student/deploy/
+
+    - name: Run JAR
+      command: java -jar /home/student/deploy/hello-world-1.0-SNAPSHOT.jar
+
+  pipeline script
+
+pipeline {
+    agent any
+
+    environment {
+        PROJECT_DIR = "/home/student/Raghavi/hello-world"
+    }
+
+    stages {
+
+        stage('Build') {
+            steps {
+                dir("${PROJECT_DIR}") {
+                    sh '''
+                        export PATH=$HOME/maven/bin:$PATH
+                        mvn clean package
+                    '''
+                }
+            }
+        }
+
+        stage('Verify') {
+            steps {
+                sh 'ls -l /home/student/Raghavi/hello-world/target/'
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sh '''
+                    export LC_ALL=C.UTF-8
+                    export LANG=C.UTF-8
+                    export PATH=$HOME/.local/bin:$PATH
+                    ansible-playbook -i /home/student/Raghavi/hosts.ini /home/student/Raghavi/setup.yml
+                '''
+            }
+        }
+
+    }
+
+    post {
+        success {
+            echo 'BUILD + DEPLOY SUCCESS ✅'
+        }
+
+        failure {
+            echo 'PIPELINE FAILED ❌'
+        }
+    }
+}
